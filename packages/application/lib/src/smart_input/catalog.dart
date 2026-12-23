@@ -20,12 +20,15 @@ final class Modifier {
 
 final class Product {
   const Product(this.id, this.name, this.price,
-      {this.aliases = const [], this.modifiers = const []});
+      {this.aliases = const [],
+      this.modifiers = const [],
+      this.category = 'أخرى'});
   final String id;
   final String name;
   final Money price;
   final List<String> aliases;
   final List<Modifier> modifiers;
+  final String category;
 }
 
 /// فهرس البحث. الاسم الكامل يعمل كاختصار أيضاً.

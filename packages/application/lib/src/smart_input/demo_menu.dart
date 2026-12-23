@@ -24,13 +24,13 @@ Catalog demoCatalog() {
 
   return Catalog([
     Product('sandwich-chicken', 'سندويشة دجاج', const Money.pounds(300),
-        aliases: ['ش', 'شاورما', 'سندويشة'], modifiers: shawarma(150)),
+        aliases: ['ش', 'شاورما', 'سندويشة'], modifiers: shawarma(150), category: 'شاورما'),
     Product('arabi-chicken', 'شاورما عربي', const Money.pounds(600),
-        aliases: ['ش ع', 'عربي'], modifiers: shawarma(300)),
+        aliases: ['ش ع', 'عربي'], modifiers: shawarma(300), category: 'شاورما'),
     Product('arabi-meat', 'شاورما عربي لحمة', const Money.pounds(800),
-        aliases: ['ش ع ل', 'عربي لحمه'], modifiers: shawarma(400)),
-    const Product('fries', 'بطاطا', Money.pounds(200), aliases: ['بط']),
-    const Product('cola', 'كولا', Money.pounds(80), aliases: ['ك']),
-    const Product('ayran', 'عيران', Money.pounds(60), aliases: ['ع']),
+        aliases: ['ش ع ل', 'عربي لحمه'], modifiers: shawarma(400), category: 'شاورما'),
+    const Product('fries', 'بطاطا', Money.pounds(200), aliases: ['بط'], category: 'جانبي'),
+    const Product('cola', 'كولا', Money.pounds(80), aliases: ['ك'], category: 'مشروبات'),
+    const Product('ayran', 'عيران', Money.pounds(60), aliases: ['ع'], category: 'مشروبات'),
   ]);
 }

@@ -59,7 +59,7 @@ void main() {
       await tester.enterText(find.byType(TextField), '2 ش ع دبل');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      expect(find.text('المجموع: 1,800 ل.س'), findsOneWidget);
+      expect(find.text('1,800 ل.س'), findsOneWidget);
 
       expect(find.byTooltip('الإضافات'), findsOneWidget);
 
@@ -67,6 +67,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('آخر دور: 7'), findsOneWidget);
       expect(repo.saved.single.single.quantity, 2);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'مشروبات'));
+      await tester.tap(find.byTooltip('الوضع الليلي'));
+      await tester.pumpAndSettle();
+      expect(find.text('كولا'), findsOneWidget);
+      expect(find.text('بطاطا'), findsNothing);
     });
   }
 }

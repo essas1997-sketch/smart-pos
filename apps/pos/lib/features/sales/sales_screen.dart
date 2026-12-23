@@ -6,8 +6,9 @@ import 'format.dart';
 import 'sales_controller.dart';
 
 class SalesScreen extends StatefulWidget {
-  const SalesScreen(this.controller, {super.key});
+  const SalesScreen(this.controller, {required this.onToggleTheme, super.key});
   final SalesController controller;
+  final VoidCallback onToggleTheme;
 
   @override
   State<SalesScreen> createState() => _SalesScreenState();
@@ -18,6 +19,7 @@ class _SalesScreenState extends State<SalesScreen> {
   final _focus = FocusNode();
   String? _error;
   int? _lastNumber;
+  String? _category;
 
   SalesController get sales => widget.controller;
 
@@ -61,6 +63,11 @@ class _SalesScreenState extends State<SalesScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Chip(label: Text('آخر دور: $_lastNumber')),
               ),
+            IconButton(
+              tooltip: 'الوضع الليلي',
+              icon: const Icon(Icons.brightness_6),
+              onPressed: widget.onToggleTheme,
+            ),
           ],
         ),
         body: SafeArea(
@@ -77,14 +84,28 @@ class _SalesScreenState extends State<SalesScreen> {
                 onEditingComplete: _submit,
                 onChanged: (_) => setState(() => _error = null),
                 decoration: InputDecoration(
-                  border: const OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.search),
+                  filled: true,
+                  border: const OutlineInputBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(14))),
                   hintText: 'مثال: 2 ش ع دبل + 1 ك',
                   errorText: _error,
                   errorMaxLines: 4,
                 ),
               ),
             );
-            final menu = _Menu(sales, query: _input.text, large: !wide);
+            final menu = Column(children: [
+              _Categories(
+                names: {for (final p in sales.catalog.products) p.category}
+                    .toList(),
+                selected: _category,
+                onSelected: (name) => setState(() => _category = name),
+              ),
+              Expanded(
+                child: _Menu(sales,
+                    query: _input.text, category: _category, large: !wide),
+              ),
+            ]);
             final cart = ListenableBuilder(
               listenable: sales,
               builder: (context, _) => _Cart(sales, onSend: _send),
@@ -111,31 +132,103 @@ class _SalesScreenState extends State<SalesScreen> {
   }
 }
 
+class _Categories extends StatelessWidget {
+  const _Categories(
+      {required this.names, required this.selected, required this.onSelected});
+  final List<String> names;
+  final String? selected;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 48,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          children: [
+            for (final name in [null, ...names])
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: ChoiceChip(
+                  label: Text(name ?? 'الكل'),
+                  selected: selected == name,
+                  onSelected: (_) => onSelected(name),
+                ),
+              ),
+          ],
+        ),
+      );
+}
+
 class _Menu extends StatelessWidget {
-  const _Menu(this.sales, {required this.query, required this.large});
+  const _Menu(this.sales,
+      {required this.query, required this.category, required this.large});
   final SalesController sales;
   final String query;
+  final String? category;
   final bool large;
 
   @override
   Widget build(BuildContext context) {
+    // البحث بالكتابة يتجاوز فلتر الفئة.
     final matches = sales.catalog.suggest(query);
-    final products = matches.isEmpty ? sales.catalog.products : matches;
+    final products = matches.isNotEmpty
+        ? matches
+        : [
+            for (final p in sales.catalog.products)
+              if (category == null || p.category == category) p,
+          ];
+    final categories =
+        {for (final p in sales.catalog.products) p.category}.toList();
+    final colors = Theme.of(context).colorScheme;
+    final bands = [
+      (colors.primaryContainer, colors.onPrimaryContainer),
+      (colors.tertiaryContainer, colors.onTertiaryContainer),
+      (colors.secondaryContainer, colors.onSecondaryContainer),
+    ];
+    final text = Theme.of(context).textTheme;
     return GridView.extent(
       maxCrossAxisExtent: 180,
-      childAspectRatio: large ? 1.0 : 1.6,
+      childAspectRatio: large ? 1.0 : 1.15,
       padding: const EdgeInsets.all(8),
       children: [
         for (final Product p in products)
           Card(
+            clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: () => sales.add(p),
-              child: Center(
-                child: Text(
-                  '${p.name}\n${formatMoney(p.price)}',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: ColoredBox(
+                      color: bands[categories.indexOf(p.category) % 3].$1,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Text(
+                            p.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: text.titleMedium?.copyWith(
+                                color:
+                                    bands[categories.indexOf(p.category) % 3]
+                                        .$2),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Text(
+                      '${formatMoney(p.price)} ل.س',
+                      textAlign: TextAlign.center,
+                      style: text.titleSmall?.copyWith(color: colors.primary),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -176,8 +269,13 @@ class _Cart extends StatelessWidget {
       Expanded(
         child: sales.lines.isEmpty
             ? const Center(
-                child: Text('الفاتورة فاضية\nاضغط على صنف أو اكتب الطلب',
-                    textAlign: TextAlign.center),
+                child: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.shopping_cart_outlined, size: 40),
+                    Text('الفاتورة فاضية\nاضغط على صنف أو اكتب الطلب',
+                        textAlign: TextAlign.center),
+                  ]),
+                ),
               )
             : ListView(children: [
           for (final line in sales.lines)
@@ -210,18 +308,40 @@ class _Cart extends StatelessWidget {
       ),
       Padding(
         padding: const EdgeInsets.all(8),
-        child: Row(children: [
-          Expanded(
-            child: Text(
-              'المجموع: ${formatMoney(sales.total)} ل.س',
-              style: Theme.of(context).textTheme.titleLarge,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Card(
+              margin: EdgeInsets.zero,
+              color: Theme.of(context).colorScheme.primaryContainer,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('الإجمالي'),
+                    Text(
+                      '${formatMoney(sales.total)} ل.س',
+                      style: Theme.of(context)
+                          .textTheme
+                          .headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-          FilledButton(
-            onPressed: sales.lines.isEmpty ? null : onSend,
-            child: const Text('إرسال الطلب'),
-          ),
-        ]),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52)),
+              onPressed: sales.lines.isEmpty ? null : onSend,
+              icon: const Icon(Icons.send),
+              label: const Text('إرسال الطلب'),
+            ),
+          ],
+        ),
       ),
     ]);
   }
