@@ -182,15 +182,19 @@ class _Menu extends StatelessWidget {
     final categories =
         {for (final p in sales.catalog.products) p.category}.toList();
     final colors = Theme.of(context).colorScheme;
+    // لون أزرق صريح للفئة الثالثة: الثانوي المشتق من البرتقالي يكاد يطابقه.
+    final drinks = ColorScheme.fromSeed(
+        seedColor: const Color(0xFF1565C0),
+        brightness: Theme.of(context).brightness);
     final bands = [
       (colors.primaryContainer, colors.onPrimaryContainer),
       (colors.tertiaryContainer, colors.onTertiaryContainer),
-      (colors.secondaryContainer, colors.onSecondaryContainer),
+      (drinks.primaryContainer, drinks.onPrimaryContainer),
     ];
     final text = Theme.of(context).textTheme;
     return GridView.extent(
-      maxCrossAxisExtent: 180,
-      childAspectRatio: large ? 1.0 : 1.15,
+      maxCrossAxisExtent: large ? 180 : 240,
+      childAspectRatio: 1.0,
       padding: const EdgeInsets.all(8),
       children: [
         for (final Product p in products)
