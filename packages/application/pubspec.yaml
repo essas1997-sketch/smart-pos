@@ -1,0 +1,9 @@
+name: pos_application
+publish_to: none
+environment:
+  sdk: ^3.10.0
+dependencies:
+  pos_domain:
+    path: ../domain
+dev_dependencies:
+  test: ^1.25.0

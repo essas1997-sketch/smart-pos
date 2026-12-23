@@ -26,3 +26,7 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: packages/data
         run: dart pub get && dart analyze && dart test
+      - name: Application tests
+        if: ${{ !cancelled() }}
+        working-directory: packages/application
+        run: dart pub get && dart analyze && dart test
