@@ -84,7 +84,7 @@ class _SalesScreenState extends State<SalesScreen> {
                 ),
               ),
             );
-            final menu = _Menu(sales, query: _input.text);
+            final menu = _Menu(sales, query: _input.text, large: !wide);
             final cart = ListenableBuilder(
               listenable: sales,
               builder: (context, _) => _Cart(sales, onSend: _send),
@@ -112,9 +112,10 @@ class _SalesScreenState extends State<SalesScreen> {
 }
 
 class _Menu extends StatelessWidget {
-  const _Menu(this.sales, {required this.query});
+  const _Menu(this.sales, {required this.query, required this.large});
   final SalesController sales;
   final String query;
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
@@ -122,7 +123,7 @@ class _Menu extends StatelessWidget {
     final products = matches.isEmpty ? sales.catalog.products : matches;
     return GridView.extent(
       maxCrossAxisExtent: 180,
-      childAspectRatio: 1.6,
+      childAspectRatio: large ? 1.0 : 1.6,
       padding: const EdgeInsets.all(8),
       children: [
         for (final Product p in products)
@@ -133,6 +134,7 @@ class _Menu extends StatelessWidget {
                 child: Text(
                   '${p.name}\n${formatMoney(p.price)}',
                   textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
             ),
@@ -172,7 +174,12 @@ class _Cart extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(children: [
       Expanded(
-        child: ListView(children: [
+        child: sales.lines.isEmpty
+            ? const Center(
+                child: Text('الفاتورة فاضية\nاضغط على صنف أو اكتب الطلب',
+                    textAlign: TextAlign.center),
+              )
+            : ListView(children: [
           for (final line in sales.lines)
             ListTile(
               dense: true,
@@ -183,6 +190,12 @@ class _Cart extends StatelessWidget {
               ].join(' · ')),
               onTap: () => _edit(context, line),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (line.product.modifiers.isNotEmpty)
+                  IconButton(
+                    tooltip: 'الإضافات',
+                    icon: const Icon(Icons.tune),
+                    onPressed: () => _edit(context, line),
+                  ),
                 IconButton(
                   icon: const Icon(Icons.remove),
                   onPressed: () => sales.changeQuantity(line, -1),

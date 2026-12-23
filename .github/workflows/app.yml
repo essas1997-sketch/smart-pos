@@ -33,6 +33,12 @@ jobs:
         with:
           channel: stable
           cache: true
+      # مفتاح توقيع تجريبي ثابت بين البناءات كي يثبت التحديث فوق النسخة القديمة
+      - uses: actions/cache@v4
+        if: matrix.platform == 'android'
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
       - run: sh tool/gen_schema.sh
       - name: Create platform folder
         working-directory: apps/pos

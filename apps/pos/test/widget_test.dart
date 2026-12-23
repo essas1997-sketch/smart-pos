@@ -55,10 +55,13 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(PosApp(sales));
+      expect(find.textContaining('الفاتورة فاضية'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '2 ش ع دبل');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(find.text('المجموع: 1,800 ل.س'), findsOneWidget);
+
+      expect(find.byTooltip('الإضافات'), findsOneWidget);
 
       await tester.tap(find.text('إرسال الطلب'));
       await tester.pumpAndSettle();
