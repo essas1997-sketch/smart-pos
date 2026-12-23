@@ -1,3 +1,5 @@
 node_modules/
 .dart_tool/
 *.db
+db/schema.sql
+apps/pos/assets/db/

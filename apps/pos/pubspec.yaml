@@ -1,0 +1,26 @@
+name: pos_app
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: ^3.10.0
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  path_provider: ^2.1.0
+  sqlite3: ^3.0.0
+  pos_domain:
+    path: ../../packages/domain
+  pos_application:
+    path: ../../packages/application
+  pos_data:
+    path: ../../packages/data
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/db/

@@ -1,1 +1,2 @@
 export 'src/app_database.dart';
+export 'src/sqlite_order_repository.dart';
