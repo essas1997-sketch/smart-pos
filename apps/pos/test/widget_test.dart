@@ -68,7 +68,10 @@ void main() {
       expect(find.text('آخر دور: 7'), findsOneWidget);
       expect(repo.saved.single.single.quantity, 2);
 
-      await tester.tap(find.widgetWithText(ChoiceChip, 'مشروبات'));
+      final drinks = find.widgetWithText(ChoiceChip, 'مشروبات');
+      await tester.ensureVisible(drinks);
+      await tester.pumpAndSettle();
+      await tester.tap(drinks);
       await tester.tap(find.byTooltip('الوضع الليلي'));
       await tester.pumpAndSettle();
       expect(find.text('كولا'), findsOneWidget);

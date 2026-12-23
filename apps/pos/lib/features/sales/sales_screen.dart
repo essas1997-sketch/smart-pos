@@ -142,10 +142,11 @@ class _Categories extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
         height: 48,
-        child: ListView(
+        width: double.infinity,
+        child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          children: [
+          child: Row(children: [
             for (final name in [null, ...names])
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: 8),
@@ -155,7 +156,7 @@ class _Categories extends StatelessWidget {
                   onSelected: (_) => onSelected(name),
                 ),
               ),
-          ],
+          ]),
         ),
       );
 }
