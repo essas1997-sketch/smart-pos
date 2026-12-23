@@ -321,12 +321,19 @@ class _Cart extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text('الإجمالي'),
-                    Text(
-                      '${formatMoney(sales.total)} ل.س',
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                    const SizedBox(width: 8),
+                    // يصغر الرقم بدل أن يخرج عن الشاشة.
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${formatMoney(sales.total)} ل.س',
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                      ),
                     ),
                   ],
                 ),
