@@ -16,8 +16,13 @@ class _PosAppState extends State<PosApp> {
   ThemeMode _mode = ThemeMode.light;
 
   ThemeData _theme(Brightness brightness) => ThemeData(
+        // ألوان اللوغو: بنفسجي غامق إلى بنفسجي فاتح.
         colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFFB8501B), brightness: brightness),
+          seedColor: const Color(0xFF6D28D9),
+          brightness: brightness,
+          primary:
+              brightness == Brightness.light ? const Color(0xFF5B21B6) : null,
+        ),
       );
 
   @override

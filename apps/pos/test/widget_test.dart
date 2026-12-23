@@ -8,12 +8,14 @@ import 'package:pos_domain/pos_domain.dart';
 
 class FakeRepository implements OrderRepository {
   final saved = <List<NewOrderItem>>[];
+  final payments = <PaymentInput?>[];
   bool fail = false;
 
   @override
-  SavedOrder save(List<NewOrderItem> items) {
+  SavedOrder save(List<NewOrderItem> items, {PaymentInput? payment}) {
     if (fail) throw StateError('disk');
     saved.add(items);
+    payments.add(payment);
     return SavedOrder('id', saved.length + 6);
   }
 }
@@ -43,7 +45,11 @@ void main() {
   test('a failed save keeps the cart', () {
     sales.addText('ش');
     repo.fail = true;
-    expect(sales.send, throwsStateError);
+    expect(
+      () => sales.pay(
+          const PaymentInput(PayMethod.cash, received: Money.pounds(300))),
+      throwsStateError,
+    );
     expect(sales.lines.length, 1);
   });
 
@@ -63,7 +69,17 @@ void main() {
 
       expect(find.byTooltip('الإضافات'), findsOneWidget);
 
-      await tester.tap(find.text('إرسال الطلب'));
+      await tester.tap(find.text('الدفع'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.widgetWithText(TextField, 'المبلغ المستلم'), '٢٠٠٠');
+      await tester.pumpAndSettle();
+      expect(find.text('الباقي: 200 ل.س'), findsOneWidget);
+      await tester.tap(find.text('تأكيد الدفع'));
+      await tester.pumpAndSettle();
+      expect(find.text('دور رقم 7'), findsOneWidget);
+      expect(repo.payments.single!.received, const Money.pounds(2000));
+      await tester.tap(find.text('طلب جديد'));
       await tester.pumpAndSettle();
       expect(find.text('آخر دور: 7'), findsOneWidget);
       expect(repo.saved.single.single.quantity, 2);

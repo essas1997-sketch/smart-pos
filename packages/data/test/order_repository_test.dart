@@ -58,4 +58,51 @@ void main() {
     expect(count('SyncQueue'), 0);
     expect(repo.save([item]).queueNumber, 1);
   });
+
+  test('cash payment stores bill, payment and change', () {
+    repo.save([item],
+        payment: const PaymentInput(PayMethod.cash,
+            received: Money.pounds(2000)));
+    final row = db.raw.select('SELECT * FROM "Payment"').single;
+    expect(row['method'], 'CASH');
+    expect(row['amount'], 180000);
+    expect(row['changeGiven'], 20000);
+    expect(count('Bill'), 1);
+    expect(count('Shift'), 1);
+  });
+
+  test('sham cash keeps the reference and reuses the shift', () {
+    const pay = PaymentInput(PayMethod.shamCash,
+        received: Money.pounds(1800), reference: '123');
+    repo.save([item], payment: pay);
+    repo.save([item], payment: pay);
+    final rows = db.raw.select('SELECT * FROM "Payment"');
+    expect(rows.map((r) => r['method']).toSet(), {'MOBILE_WALLET'});
+    expect(rows.first['reference'], '123');
+    expect(count('Shift'), 1);
+  });
+
+  test('short cash saves nothing', () {
+    expect(
+      () => repo.save([item],
+          payment:
+              const PaymentInput(PayMethod.cash, received: Money.pounds(100))),
+      throwsArgumentError,
+    );
+    expect(count('Order'), 0);
+    expect(count('Payment'), 0);
+  });
+
+  test('a version 1 database gains the reference column', () {
+    final raw = sqlite3.openInMemory();
+    final schema = File('../../db/schema.sql').readAsStringSync();
+    final extra = File('../../db/constraints.sql').readAsStringSync();
+    AppDatabase.open(raw, schemaSql: schema, constraintsSql: extra);
+    raw.execute('ALTER TABLE "Payment" DROP COLUMN "reference"');
+    raw.execute('PRAGMA user_version = 1');
+    AppDatabase.open(raw, schemaSql: schema, constraintsSql: extra);
+    final columns = raw.select('PRAGMA table_info("Payment")');
+    expect(columns.map((c) => c['name']), contains('reference'));
+    raw.close();
+  });
 }

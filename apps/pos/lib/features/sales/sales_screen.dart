@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pos_application/pos_application.dart';
 
+import '../payment/payment_dialog.dart';
+import '../payment/receipt_dialog.dart';
 import 'format.dart';
 import 'sales_controller.dart';
 
@@ -37,26 +39,43 @@ class _SalesScreenState extends State<SalesScreen> {
     _focus.requestFocus();
   }
 
-  void _send() {
-    try {
-      final number = sales.send();
-      if (number == null) return;
+  bool _paying = false;
+
+  Future<void> _pay() async {
+    if (_paying || sales.lines.isEmpty) return;
+    _paying = true;
+    final receipt = await showDialog<Receipt>(
+      context: context,
+      builder: (_) => PaymentDialog(sales),
+    );
+    if (receipt != null && mounted) {
       setState(() {
-        _lastNumber = number;
+        _lastNumber = receipt.queueNumber;
         _error = null;
       });
-    } catch (error) {
-      setState(() => _error = 'لم يحفظ الطلب: $error');
+      await showDialog<void>(
+        context: context,
+        builder: (_) => ReceiptDialog(receipt),
+      );
     }
+    _paying = false;
+    if (mounted) _focus.requestFocus();
   }
 
   @override
   Widget build(BuildContext context) {
     return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.f12): _send},
+      bindings: {const SingleActivator(LogicalKeyboardKey.f12): _pay},
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('الكاشير الذكي'),
+          title: Row(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset('assets/branding/icon.png', height: 36),
+            ),
+            const SizedBox(width: 8),
+            const Flexible(child: Text('الكاشير الذكي')),
+          ]),
           actions: [
             if (_lastNumber != null)
               Padding(
@@ -108,7 +127,7 @@ class _SalesScreenState extends State<SalesScreen> {
             ]);
             final cart = ListenableBuilder(
               listenable: sales,
-              builder: (context, _) => _Cart(sales, onSend: _send),
+              builder: (context, _) => _Cart(sales, onSend: _pay),
             );
             if (wide) {
               return Row(children: [
@@ -182,13 +201,16 @@ class _Menu extends StatelessWidget {
     final categories =
         {for (final p in sales.catalog.products) p.category}.toList();
     final colors = Theme.of(context).colorScheme;
-    // لون أزرق صريح للفئة الثالثة: الثانوي المشتق من البرتقالي يكاد يطابقه.
+    // ألوان صريحة للفئتين الثانية والثالثة كي تتميز عن البنفسجي.
+    final sides = ColorScheme.fromSeed(
+        seedColor: const Color(0xFFD97706),
+        brightness: Theme.of(context).brightness);
     final drinks = ColorScheme.fromSeed(
-        seedColor: const Color(0xFF1565C0),
+        seedColor: const Color(0xFF0F766E),
         brightness: Theme.of(context).brightness);
     final bands = [
       (colors.primaryContainer, colors.onPrimaryContainer),
-      (colors.tertiaryContainer, colors.onTertiaryContainer),
+      (sides.primaryContainer, sides.onPrimaryContainer),
       (drinks.primaryContainer, drinks.onPrimaryContainer),
     ];
     final text = Theme.of(context).textTheme;
@@ -349,8 +371,8 @@ class _Cart extends StatelessWidget {
               style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(52)),
               onPressed: sales.lines.isEmpty ? null : onSend,
-              icon: const Icon(Icons.send),
-              label: const Text('إرسال الطلب'),
+              icon: const Icon(Icons.payments),
+              label: const Text('الدفع'),
             ),
           ],
         ),

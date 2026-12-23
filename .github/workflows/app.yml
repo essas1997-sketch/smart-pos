@@ -43,6 +43,16 @@ jobs:
       - name: Create platform folder
         working-directory: apps/pos
         run: flutter create --platforms=${{ matrix.platform }} --org sy.smartpos --project-name pos_app .
+      - name: App icon and name
+        working-directory: apps/pos
+        run: |
+          if [ "${{ matrix.platform }}" = android ]; then
+            cp -r branding/android/. android/app/src/main/res/
+            sed -i 's/android:label="pos_app"/android:label="الكاشير الذكي"/' android/app/src/main/AndroidManifest.xml
+          else
+            cp branding/windows/app_icon.ico windows/runner/resources/app_icon.ico
+            sed -i 's/L"pos_app"/L"Smart POS"/' windows/runner/main.cpp
+          fi
       - name: Analyze and test
         working-directory: apps/pos
         run: flutter pub get && flutter analyze --no-fatal-infos && flutter test

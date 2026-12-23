@@ -24,6 +24,15 @@ final class NewOrderItem {
   final List<NewModifier> modifiers;
 }
 
+enum PayMethod { cash, shamCash }
+
+final class PaymentInput {
+  const PaymentInput(this.method, {required this.received, this.reference});
+  final PayMethod method;
+  final Money received;
+  final String? reference;
+}
+
 final class SavedOrder {
   const SavedOrder(this.id, this.queueNumber);
   final String id;
@@ -31,7 +40,8 @@ final class SavedOrder {
 }
 
 abstract interface class OrderRepository {
-  SavedOrder save(List<NewOrderItem> items);
+  /// مع [payment] تحفظ الفاتورة والدفعة في المعاملة نفسها.
+  SavedOrder save(List<NewOrderItem> items, {PaymentInput? payment});
 }
 
 /// يوم العمل لا ينتهي عند منتصف الليل: ما قبل [cutoffHour] يتبع اليوم السابق.

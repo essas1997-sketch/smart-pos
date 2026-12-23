@@ -97,7 +97,7 @@ final class SqliteOrderRepository implements OrderRepository {
 
   /// الطلب وأصنافه ورقم الدور وسطر المزامنة في معاملة واحدة.
   @override
-  SavedOrder save(List<NewOrderItem> items) {
+  SavedOrder save(List<NewOrderItem> items, {PaymentInput? payment}) {
     if (items.isEmpty) throw ArgumentError.value(items, 'items', 'empty');
     return db.transaction(() {
       final time = clock();
@@ -111,8 +111,15 @@ final class SqliteOrderRepository implements OrderRepository {
         "VALUES (?,?,?,?,?,?,'TAKEAWAY','SENT',?,?)",
         [orderId, _branch, _device, _user, date, number, now, now],
       );
+      final billed = <(String, int, Money)>[];
       for (final item in items) {
         final itemId = uuidV7();
+        final line = OrderLine(
+          unitPrice: item.unitPrice,
+          qtyMilli: item.quantity * 1000,
+          modifiers: [for (final m in item.modifiers) ModifierLine(m.price)],
+        );
+        billed.add((itemId, item.quantity * 1000, line.total));
         db.raw.execute(
           'INSERT INTO "OrderItem" ("id","orderId","productId","nameSnap",'
           '"unitPrice","qtyMilli") VALUES (?,?,?,?,?,?)',
@@ -139,7 +146,14 @@ final class SqliteOrderRepository implements OrderRepository {
           );
         }
       }
+      if (payment != null) _pay(orderId, billed, payment, now);
       final payload = jsonEncode({
+        if (payment != null)
+          'payment': {
+            'method': payment.method.name,
+            'received': payment.received.minor,
+            'reference': payment.reference,
+          },
         'id': orderId,
         'businessDate': date,
         'queueNumber': number,
@@ -166,5 +180,61 @@ final class SqliteOrderRepository implements OrderRepository {
       );
       return SavedOrder(orderId, number);
     });
+  }
+
+  /// فاتورة مدفوعة بالكامل. يرفض المبلغ الناقص فتلغى المعاملة كلها.
+  void _pay(String orderId, List<(String, int, Money)> lines,
+      PaymentInput payment, int now) {
+    final total = lines.fold(Money.zero, (sum, l) => sum + l.$3);
+    if (payment.received < total) {
+      throw ArgumentError.value(payment.received, 'received', 'less than total');
+    }
+    final tender = Tender.settle(due: total, received: payment.received);
+    final billId = uuidV7();
+    db.raw.execute(
+      'INSERT INTO "Bill" ("id","orderId","status","subtotal","total",'
+      '"createdAt","closedAt") VALUES (?,?,\'PAID\',?,?,?,?)',
+      [billId, orderId, total.minor, total.minor, now, now],
+    );
+    for (final (itemId, qty, amount) in lines) {
+      db.raw.execute(
+        'INSERT INTO "BillLine" ("billId","orderItemId","qtyMilli","amount") '
+        'VALUES (?,?,?,?)',
+        [billId, itemId, qty, amount.minor],
+      );
+    }
+    db.raw.execute(
+      'INSERT INTO "Payment" ("id","billId","shiftId","userId","method",'
+      '"amount","tendered","changeGiven","reference","createdAt") '
+      'VALUES (?,?,?,?,?,?,?,?,?,?)',
+      [
+        uuidV7(),
+        billId,
+        _openShift(now),
+        _user,
+        payment.method == PayMethod.cash ? 'CASH' : 'MOBILE_WALLET',
+        tender.applied.minor,
+        payment.received.minor,
+        tender.change.minor,
+        payment.reference,
+        now,
+      ],
+    );
+  }
+
+  /// تفتح وردية تلقائياً إلى أن تضاف شاشة الورديات.
+  String _openShift(int now) {
+    final open = db.raw.select(
+      'SELECT "id" FROM "Shift" WHERE "deviceId" = ? AND "closedAt" IS NULL',
+      [_device],
+    );
+    if (open.isNotEmpty) return open.first.values.first as String;
+    final id = uuidV7();
+    db.raw.execute(
+      'INSERT INTO "Shift" ("id","branchId","deviceId","openedById",'
+      '"openingFloat","openedAt") VALUES (?,?,?,?,0,?)',
+      [id, _branch, _device, _user, now],
+    );
+    return id;
   }
 }

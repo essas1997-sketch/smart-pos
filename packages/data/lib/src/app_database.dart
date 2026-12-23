@@ -1,6 +1,6 @@
 import 'package:sqlite3/sqlite3.dart';
 
-const schemaVersion = 1;
+const schemaVersion = 2;
 
 class AppDatabase {
   AppDatabase._(this.raw);
@@ -23,6 +23,11 @@ class AppDatabase {
       app.transaction(() {
         db.execute(schemaSql);
         db.execute(constraintsSql);
+        db.execute('PRAGMA user_version = $schemaVersion');
+      });
+    } else if (version == 1) {
+      app.transaction(() {
+        db.execute('ALTER TABLE "Payment" ADD COLUMN "reference" TEXT');
         db.execute('PRAGMA user_version = $schemaVersion');
       });
     } else if (version != schemaVersion) {

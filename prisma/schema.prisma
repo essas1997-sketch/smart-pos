@@ -532,6 +532,7 @@ model Payment {
   rateMicros   BigInt        @default(1000000)
   changeGiven  BigInt        @default(0) // الباقي بالعملة المحلية
   refundOfId   String?
+  reference    String? // رقم عملية شام كاش إن وجد
   createdAt    BigInt
 
   bill     Bill      @relation(fields: [billId], references: [id])

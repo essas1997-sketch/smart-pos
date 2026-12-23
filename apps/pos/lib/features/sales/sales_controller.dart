@@ -16,6 +16,16 @@ class CartLine {
       setEquals(modifiers.map((e) => e.id).toSet(), m.map((e) => e.id).toSet());
 }
 
+class Receipt {
+  const Receipt(this.queueNumber, this.lines, this.total, this.payment);
+  final int queueNumber;
+  final List<CartLine> lines;
+  final Money total;
+  final PaymentInput payment;
+
+  Money get change => payment.received - total;
+}
+
 class SalesController extends ChangeNotifier {
   SalesController(this.catalog, this.repository);
 
@@ -75,9 +85,9 @@ class SalesController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// يحفظ الطلب ويعيد رقم الدور. عند الفشل تبقى الفاتورة كما هي.
-  int? send() {
-    if (lines.isEmpty) return null;
+  /// يحفظ الطلب مع دفعته ويعيد الوصل. عند الفشل تبقى الفاتورة كما هي.
+  Receipt pay(PaymentInput payment) {
+    final due = total;
     final saved = repository.save([
       for (final l in lines)
         NewOrderItem(
@@ -89,10 +99,11 @@ class SalesController extends ChangeNotifier {
             for (final m in l.modifiers) NewModifier(m.id, m.name, m.price),
           ],
         ),
-    ]);
+    ], payment: payment);
+    final receipt = Receipt(saved.queueNumber, [...lines], due, payment);
     lines.clear();
     notifyListeners();
-    return saved.queueNumber;
+    return receipt;
   }
 
   static String describe(ParseError error) {
