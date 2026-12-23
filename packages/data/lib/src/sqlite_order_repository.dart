@@ -27,8 +27,13 @@ const _device = 'demo-device';
 const _user = 'demo-user';
 
 final class SqliteOrderRepository implements OrderRepository {
-  SqliteOrderRepository(this.db, {DateTime Function()? clock})
-      : clock = clock ?? DateTime.now;
+  SqliteOrderRepository(this.db,
+      {DateTime Function()? clock, String Function()? currentUser})
+      : clock = clock ?? DateTime.now,
+        currentUser = currentUser ?? (() => _user);
+
+  /// معرف المستخدم المسجل دخوله.
+  final String Function() currentUser;
 
   final AppDatabase db;
   final DateTime Function() clock;
@@ -58,6 +63,15 @@ final class SqliteOrderRepository implements OrderRepository {
           'roleId': 'demo-role',
           'name': 'كاشير',
           'pinHash': '!', // لا تسجيل دخول بعد
+        });
+        insert('Role',
+            {'id': 'demo-manager-role', 'branchId': _branch, 'name': 'مدير'});
+        insert('User', {
+          'id': 'demo-manager',
+          'branchId': _branch,
+          'roleId': 'demo-manager-role',
+          'name': 'مدير',
+          'pinHash': '!',
         });
         insert('Device', {
           'id': _device,
@@ -109,7 +123,7 @@ final class SqliteOrderRepository implements OrderRepository {
         'INSERT INTO "Order" ("id","branchId","deviceId","createdById",'
         '"businessDate","queueNumber","type","status","createdAt","updatedAt") '
         "VALUES (?,?,?,?,?,?,'TAKEAWAY','SENT',?,?)",
-        [orderId, _branch, _device, _user, date, number, now, now],
+        [orderId, _branch, _device, currentUser(), date, number, now, now],
       );
       final billed = <(String, int, Money)>[];
       for (final item in items) {
@@ -210,8 +224,8 @@ final class SqliteOrderRepository implements OrderRepository {
       [
         uuidV7(),
         billId,
-        _openShift(now),
-        _user,
+        _openShift(),
+        currentUser(),
         payment.method == PayMethod.cash ? 'CASH' : 'MOBILE_WALLET',
         tender.applied.minor,
         payment.received.minor,
@@ -222,19 +236,12 @@ final class SqliteOrderRepository implements OrderRepository {
     );
   }
 
-  /// تفتح وردية تلقائياً إلى أن تضاف شاشة الورديات.
-  String _openShift(int now) {
+  String _openShift() {
     final open = db.raw.select(
       'SELECT "id" FROM "Shift" WHERE "deviceId" = ? AND "closedAt" IS NULL',
       [_device],
     );
-    if (open.isNotEmpty) return open.first.values.first as String;
-    final id = uuidV7();
-    db.raw.execute(
-      'INSERT INTO "Shift" ("id","branchId","deviceId","openedById",'
-      '"openingFloat","openedAt") VALUES (?,?,?,?,0,?)',
-      [id, _branch, _device, _user, now],
-    );
-    return id;
+    if (open.isEmpty) throw StateError('لا توجد وردية مفتوحة');
+    return open.first.values.first as String;
   }
 }

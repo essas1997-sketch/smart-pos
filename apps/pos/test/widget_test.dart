@@ -20,6 +20,53 @@ class FakeRepository implements OrderRepository {
   }
 }
 
+class FakeShifts implements ShiftRepository {
+  @override
+  UserRole? role;
+  OpenShift? shift;
+
+  @override
+  bool get needsSetup => false;
+  @override
+  void setPins({required String manager, required String cashier}) {}
+  @override
+  bool signIn(UserRole as, String pin) {
+    if (pin != '1111') return false;
+    role = as;
+    return true;
+  }
+
+  @override
+  void signOut() => role = null;
+  @override
+  OpenShift? currentShift() => shift;
+  @override
+  void openShift(Money openingFloat) =>
+      shift = OpenShift('s', DateTime(2026, 12, 23, 9), openingFloat);
+  @override
+  void addCashMovement(Money amount, String reason, {required bool isOut}) {}
+  @override
+  ZReport closeShift(Money counted) {
+    shift = null;
+    return ZReport(
+      sequence: 3,
+      openedAt: DateTime(2026, 12, 23, 9),
+      closedAt: DateTime(2026, 12, 23, 17),
+      openingFloat: Money.zero,
+      orderCount: 1,
+      cashSales: const Money.pounds(1800),
+      shamCashSales: Money.zero,
+      payIn: Money.zero,
+      payOut: Money.zero,
+      expected: const Money.pounds(1800),
+      counted: counted,
+    );
+  }
+
+  @override
+  List<ZReport> reports() => const [];
+}
+
 void main() {
   late FakeRepository repo;
   late SalesController sales;
@@ -60,7 +107,23 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(PosApp(sales));
+      final shifts = FakeShifts();
+      await tester.pumpWidget(PosApp(sales, shifts));
+      await tester.pumpAndSettle();
+
+      Future<void> press(Finder finder) async {
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.enterText(
+          find.widgetWithText(TextField, 'الرقم السري'), '١١١١');
+      await press(find.text('دخول'));
+      await tester.enterText(
+          find.widgetWithText(TextField, 'المبلغ بالصندوق'), '0');
+      await press(find.text('فتح الوردية'));
       expect(find.textContaining('الفاتورة فاضية'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '2 ش ع دبل');
       await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -92,6 +155,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('كولا'), findsOneWidget);
       expect(find.text('بطاطا'), findsNothing);
+
+      // الكاشير يغلق دون أن يرى المتوقع.
+      await press(find.byTooltip('الوردية'));
+      await tester.enterText(
+          find.widgetWithText(TextField, 'النقد الموجود بالصندوق'), '1800');
+      await press(find.widgetWithText(FilledButton, 'إغلاق الوردية'));
+      await press(find.text('إغلاق'));
+      expect(find.textContaining('محفوظ للمدير'), findsOneWidget);
+      expect(find.text('المتوقع بالصندوق'), findsNothing);
+      await press(find.text('تم'));
+      expect(find.text('فتح الوردية'), findsOneWidget);
     });
   }
 }

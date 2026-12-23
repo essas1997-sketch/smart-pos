@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:pos_application/pos_application.dart';
 import 'package:pos_domain/pos_domain.dart';
 
 import '../sales/format.dart';
@@ -28,12 +27,7 @@ class _PaymentDialogState extends State<PaymentDialog> {
     super.dispose();
   }
 
-  /// يقبل الأرقام العربية والفواصل.
-  Money? get _cash {
-    final text = normalize(_received.text.replaceAll(RegExp('[,،]'), ''));
-    final pounds = int.tryParse(text);
-    return pounds == null ? null : Money.pounds(pounds);
-  }
+  Money? get _cash => parsePounds(_received.text);
 
   bool get _valid {
     if (_method == PayMethod.shamCash) return true;

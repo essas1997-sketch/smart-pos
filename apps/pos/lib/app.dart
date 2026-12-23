@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'package:pos_domain/pos_domain.dart';
+
+import 'features/auth/gate.dart';
 import 'features/sales/sales_controller.dart';
-import 'features/sales/sales_screen.dart';
 
 class PosApp extends StatefulWidget {
-  const PosApp(this.controller, {super.key});
+  const PosApp(this.controller, this.shifts, {super.key});
   final SalesController controller;
+  final ShiftRepository shifts;
 
   @override
   State<PosApp> createState() => _PosAppState();
@@ -35,8 +38,9 @@ class _PosAppState extends State<PosApp> {
         theme: _theme(Brightness.light),
         darkTheme: _theme(Brightness.dark),
         themeMode: _mode,
-        home: SalesScreen(
+        home: Gate(
           widget.controller,
+          widget.shifts,
           onToggleTheme: () => setState(() => _mode =
               _mode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark),
         ),

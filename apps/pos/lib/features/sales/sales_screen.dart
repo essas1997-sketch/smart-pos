@@ -8,9 +8,13 @@ import 'format.dart';
 import 'sales_controller.dart';
 
 class SalesScreen extends StatefulWidget {
-  const SalesScreen(this.controller, {required this.onToggleTheme, super.key});
+  const SalesScreen(this.controller,
+      {required this.onToggleTheme,
+      required this.onShift,
+      required this.onLogout,
+      super.key});
   final SalesController controller;
-  final VoidCallback onToggleTheme;
+  final VoidCallback onToggleTheme, onShift, onLogout;
 
   @override
   State<SalesScreen> createState() => _SalesScreenState();
@@ -86,6 +90,16 @@ class _SalesScreenState extends State<SalesScreen> {
               tooltip: 'الوضع الليلي',
               icon: const Icon(Icons.brightness_6),
               onPressed: widget.onToggleTheme,
+            ),
+            IconButton(
+              tooltip: 'الوردية',
+              icon: const Icon(Icons.point_of_sale),
+              onPressed: widget.onShift,
+            ),
+            IconButton(
+              tooltip: 'تسجيل خروج',
+              icon: const Icon(Icons.logout),
+              onPressed: widget.onLogout,
             ),
           ],
         ),

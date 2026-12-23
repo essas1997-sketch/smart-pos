@@ -37,6 +37,10 @@ void main() {
     repo = SqliteOrderRepository(db, clock: () => DateTime(2026, 12, 23, 12));
     repo.seedDemo(products);
     repo.seedDemo(products); // إعادة التشغيل لا تكرر شيئاً
+    db.raw.execute(
+        'INSERT INTO "Shift" ("id","branchId","deviceId","openedById",'
+        '"openingFloat","openedAt") '
+        "VALUES ('s','demo-branch','demo-device','demo-user',0,1)");
   });
   tearDown(() => db.close());
 

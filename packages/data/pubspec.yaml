@@ -3,6 +3,7 @@ publish_to: none
 environment:
   sdk: ^3.10.0
 dependencies:
+  crypto: ^3.0.0
   pos_domain:
     path: ../domain
   sqlite3: ^3.0.0

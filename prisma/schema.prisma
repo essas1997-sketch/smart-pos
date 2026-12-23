@@ -194,7 +194,7 @@ model User {
   branchId  String
   roleId    String
   name      String
-  pinHash   String // Argon2id
+  pinHash   String // PBKDF2-HMAC-SHA256 مع ملح
   isActive  Boolean @default(true)
   deletedAt BigInt?
 

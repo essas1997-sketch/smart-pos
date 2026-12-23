@@ -20,8 +20,10 @@ Future<void> main() async {
       constraintsSql: await rootBundle.loadString('assets/db/constraints.sql'),
     );
     final catalog = demoCatalog();
-    final repository = SqliteOrderRepository(db)
-      ..seedDemo([
+    final shifts = SqliteShiftRepository(db);
+    final repository =
+        SqliteOrderRepository(db, currentUser: () => shifts.currentUserId)
+          ..seedDemo([
         for (final p in catalog.products)
           SeedProduct(p.id, p.name, p.price, [
             for (final m in p.modifiers)
@@ -29,7 +31,7 @@ Future<void> main() async {
                   m.id, m.name, m.price, m.group.id, m.group.maxSelect),
           ]),
       ]);
-    runApp(PosApp(SalesController(catalog, repository)));
+    runApp(PosApp(SalesController(catalog, repository), shifts));
   } catch (error) {
     runApp(MaterialApp(
       home: Scaffold(
