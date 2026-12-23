@@ -1,0 +1,692 @@
+// الكاشير الذكي (Smart POS) - مخطط البيانات المرجعي (Prisma 6)
+// القاعدة المحلية: SQLite. السحابة: غيّر provider إلى postgresql.
+//
+// الاتفاقيات:
+//  * المعرفات: UUIDv7 يولدها التطبيق (لا تتعارض بين الأجهزة).
+//  * المال: أعداد صحيحة بالوحدة الصغرى (1 ل.س جديدة = 100). لا أرقام عشرية عائمة.
+//  * الكميات: بالألف (1000 = قطعة واحدة أو 1 كغ).
+//  * النسب: basis points (1000 = 10%).
+//  * الوقت: epoch بالميلي ثانية UTC.
+//  * الحذف: منطقي (deletedAt) للبيانات المرجعية، ولا حذف للمالية.
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum OperatingMode {
+  FAST_FOOD
+  CASUAL
+  FINE_DINING
+}
+
+enum DeviceType {
+  HUB
+  CASHIER
+  WAITER
+  KDS
+}
+
+enum OrderType {
+  TAKEAWAY
+  DINE_IN
+  DELIVERY
+}
+
+enum OrderSource {
+  CASHIER
+  WAITER
+  QR_MENU
+  MESSAGE
+}
+
+enum OrderStatus {
+  OPEN
+  SENT
+  READY
+  COMPLETED
+  VOIDED
+}
+
+enum ItemStatus {
+  HELD
+  QUEUED
+  PREPARING
+  READY
+  SERVED
+  VOIDED
+}
+
+enum BillStatus {
+  OPEN
+  PAID
+  VOIDED
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  MOBILE_WALLET
+  ON_ACCOUNT
+}
+
+enum PaymentKind {
+  SALE
+  REFUND
+}
+
+enum TableStatus {
+  FREE
+  OCCUPIED
+  RESERVED
+  DIRTY
+}
+
+enum CashMovementType {
+  PAY_IN
+  PAY_OUT
+  DROP
+}
+
+enum DraftStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+enum JobStatus {
+  PENDING
+  IN_PROGRESS
+  DONE
+  FAILED
+}
+
+enum SyncOperation {
+  UPSERT
+  DELETE
+}
+
+// ───────────── الفرع والأجهزة والمستخدمون ─────────────
+
+model Branch {
+  id               String        @id
+  name             String
+  mode             OperatingMode @default(FAST_FOOD)
+  currencyCode     String        @default("SYP")
+  cashRoundingStep BigInt        @default(100) // بالوحدة الصغرى
+  taxRateBp        Int           @default(0)
+  serviceRateBp    Int           @default(0)
+  settingsJson     String        @default("{}") // مفاتيح تشغيل الميزات لكل وضع
+  createdAt        BigInt
+  updatedAt        BigInt
+
+  devices    Device[]
+  users      User[]
+  roles      Role[]
+  categories Category[]
+  stations   Station[]
+  floors     Floor[]
+  orders     Order[]
+  shifts     Shift[]
+  rates          ExchangeRate[]
+  modifierGroups ModifierGroup[]
+  printers       Printer[]
+  zReports       ZReport[]
+}
+
+model ExchangeRate {
+  id         String @id
+  branchId   String
+  quoteCode  String // مثل USD
+  rateMicros BigInt // قيمة وحدة واحدة من العملة الأجنبية بالعملة المحلية × 1,000,000
+  setById    String
+  createdAt  BigInt
+
+  branch Branch @relation(fields: [branchId], references: [id])
+  setBy  User   @relation(fields: [setById], references: [id])
+
+  @@index([branchId, quoteCode, createdAt])
+}
+
+model Device {
+  id         String     @id
+  branchId   String
+  name       String
+  type       DeviceType
+  tokenHash  String? // ناتج الاقتران برمز QR
+  lastSeenAt BigInt?
+  revokedAt  BigInt?
+
+  branch Branch  @relation(fields: [branchId], references: [id])
+  orders Order[]
+  shifts Shift[]
+
+  @@index([branchId])
+}
+
+model Role {
+  id       String @id
+  branchId String
+  name     String
+
+  branch      Branch           @relation(fields: [branchId], references: [id])
+  permissions RolePermission[]
+  users       User[]
+
+  @@unique([branchId, name])
+}
+
+model RolePermission {
+  roleId     String
+  permission String // order.void, discount.apply, shift.close, price.edit ...
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permission])
+}
+
+model User {
+  id        String  @id
+  branchId  String
+  roleId    String
+  name      String
+  pinHash   String // Argon2id
+  isActive  Boolean @default(true)
+  deletedAt BigInt?
+
+  branch         Branch         @relation(fields: [branchId], references: [id])
+  role           Role           @relation(fields: [roleId], references: [id])
+  ordersCreated  Order[]
+  shiftsOpened   Shift[]        @relation("shiftOpenedBy")
+  shiftsClosed   Shift[]        @relation("shiftClosedBy")
+  payments       Payment[]
+  cashMovements  CashMovement[]
+  ratesSet       ExchangeRate[]
+  auditLogs      AuditLog[]
+
+  @@index([branchId])
+}
+
+// ───────────── المنيو والإضافات ─────────────
+
+model Category {
+  id        String  @id
+  branchId  String
+  name      String
+  sortOrder Int     @default(0)
+  deletedAt BigInt?
+
+  branch   Branch    @relation(fields: [branchId], references: [id])
+  products Product[]
+
+  @@index([branchId, sortOrder])
+}
+
+model Station {
+  id        String  @id
+  branchId  String
+  name      String // شاورما، مشاوي، بارد ...
+  printerId String?
+
+  branch   Branch    @relation(fields: [branchId], references: [id])
+  printer  Printer?  @relation(fields: [printerId], references: [id])
+  products Product[]
+  items    OrderItem[]
+}
+
+model Printer {
+  id         String  @id
+  branchId   String
+  name       String
+  connection String // tcp://192.168.1.50:9100 أو usb://...
+  widthMm    Int     @default(80)
+  isReceipt  Boolean @default(false)
+
+  branch   Branch     @relation(fields: [branchId], references: [id])
+  stations Station[]
+  jobs     PrintJob[]
+}
+
+model Product {
+  id           String  @id
+  categoryId   String
+  stationId    String?
+  name         String
+  sku          String?
+  basePrice    BigInt
+  defaultCourse Int    @default(1)
+  isAvailable  Boolean @default(true)
+  updatedAt    BigInt
+  deletedAt    BigInt?
+
+  category       Category               @relation(fields: [categoryId], references: [id])
+  station        Station?               @relation(fields: [stationId], references: [id])
+  variants       ProductVariant[]
+  modifierGroups ProductModifierGroup[]
+  aliases        SearchAlias[]
+  orderItems     OrderItem[]
+  upsellTriggers UpsellRule[]           @relation("upsellTrigger")
+  upsellOffers   UpsellRule[]           @relation("upsellOffer")
+
+  @@index([categoryId])
+}
+
+model ProductVariant {
+  id         String  @id
+  productId  String
+  name       String // صغير، وسط، كبير
+  priceDelta BigInt  @default(0)
+  isDefault  Boolean @default(false)
+  deletedAt  BigInt?
+
+  product Product       @relation(fields: [productId], references: [id])
+  items   OrderItem[]
+  aliases SearchAlias[]
+
+  @@index([productId])
+}
+
+model ModifierGroup {
+  id        String @id
+  branchId  String
+  name      String // الحجم، الصوص، بدون ...
+  minSelect Int    @default(0)
+  maxSelect Int    @default(1)
+
+  branch    Branch                 @relation(fields: [branchId], references: [id])
+  modifiers Modifier[]
+  products  ProductModifierGroup[]
+}
+
+model Modifier {
+  id         String  @id
+  groupId    String
+  name       String // دبل، جبنة إضافية، بدون ثوم
+  priceDelta BigInt  @default(0)
+  deletedAt  BigInt?
+
+  group    ModifierGroup       @relation(fields: [groupId], references: [id])
+  selected OrderItemModifier[]
+  aliases  SearchAlias[]
+
+  @@index([groupId])
+}
+
+model ProductModifierGroup {
+  productId String
+  groupId   String
+  sortOrder Int    @default(0)
+
+  product Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  group   ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([productId, groupId])
+}
+
+// اختصارات الإدخال الذكي: "ش ع" -> شاورما عربي، "دبل" -> إضافة
+model SearchAlias {
+  id         String  @id
+  alias      String // بعد التطبيع: توحيد أ/ا و ة/ه و ى/ي
+  productId  String?
+  variantId  String?
+  modifierId String?
+
+  product  Product?        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant  ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  modifier Modifier?       @relation(fields: [modifierId], references: [id], onDelete: Cascade)
+
+  @@index([alias])
+}
+
+model UpsellRule {
+  id               String  @id
+  triggerProductId String
+  offerProductId   String
+  message          String?
+  priority         Int     @default(0)
+  isActive         Boolean @default(true)
+
+  trigger Product @relation("upsellTrigger", fields: [triggerProductId], references: [id])
+  offer   Product @relation("upsellOffer", fields: [offerProductId], references: [id])
+
+  @@index([triggerProductId, isActive])
+}
+
+// ───────────── الصالة والطاولات ─────────────
+
+model Floor {
+  id        String @id
+  branchId  String
+  name      String
+  sortOrder Int    @default(0)
+
+  branch Branch        @relation(fields: [branchId], references: [id])
+  tables DiningTable[]
+}
+
+model DiningTable {
+  id      String      @id
+  floorId String
+  label   String
+  seats   Int         @default(4)
+  posX    Int         @default(0)
+  posY    Int         @default(0)
+  width   Int         @default(80)
+  height  Int         @default(80)
+  shape   String      @default("RECT")
+  status  TableStatus @default(FREE)
+
+  floor    Floor          @relation(fields: [floorId], references: [id])
+  sessions SessionTable[]
+
+  @@unique([floorId, label])
+}
+
+model TableSession {
+  id         String  @id
+  guestCount Int     @default(1)
+  openedAt   BigInt
+  closedAt   BigInt?
+
+  tables SessionTable[] // يدعم دمج الطاولات
+  orders Order[]
+}
+
+model SessionTable {
+  sessionId String
+  tableId   String
+
+  session TableSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  table   DiningTable  @relation(fields: [tableId], references: [id])
+
+  @@id([sessionId, tableId])
+  @@index([tableId])
+}
+
+// ───────────── الطلبات والفواتير والدفع ─────────────
+
+model Order {
+  id           String      @id
+  branchId     String
+  deviceId     String
+  createdById  String
+  shiftId      String?
+  sessionId    String?
+  businessDate String // YYYY-MM-DD حسب يوم العمل لا منتصف الليل
+  queueNumber  Int // رقم الدور اليومي
+  type         OrderType
+  source       OrderSource @default(CASHIER)
+  status       OrderStatus @default(OPEN)
+  note         String?
+  version      Int         @default(1) // لكشف التعديل المتزامن
+  createdAt    BigInt
+  updatedAt    BigInt
+
+  branch    Branch        @relation(fields: [branchId], references: [id])
+  device    Device        @relation(fields: [deviceId], references: [id])
+  createdBy User          @relation(fields: [createdById], references: [id])
+  shift     Shift?        @relation(fields: [shiftId], references: [id])
+  session   TableSession? @relation(fields: [sessionId], references: [id])
+  items     OrderItem[]
+  bills     Bill[]
+  draft     OrderDraft?
+
+  @@unique([branchId, businessDate, queueNumber])
+  @@index([status])
+  @@index([sessionId])
+  @@index([shiftId])
+}
+
+// الأسماء والأسعار لقطة وقت البيع: تغيير المنيو لا يغير الفواتير القديمة
+model OrderItem {
+  id        String     @id
+  orderId   String
+  productId String
+  variantId String?
+  stationId String?
+  nameSnap  String
+  unitPrice BigInt // السعر الأساسي + الحجم، دون الإضافات
+  qtyMilli  Int        @default(1000)
+  course    Int        @default(1)
+  seatNo    Int?
+  status    ItemStatus @default(QUEUED)
+  note      String?
+  firedAt   BigInt?
+  readyAt   BigInt?
+  voidReason String?
+
+  order     Order               @relation(fields: [orderId], references: [id])
+  product   Product             @relation(fields: [productId], references: [id])
+  variant   ProductVariant?     @relation(fields: [variantId], references: [id])
+  station   Station?            @relation(fields: [stationId], references: [id])
+  modifiers OrderItemModifier[]
+  billLines BillLine[]
+
+  @@index([orderId])
+  @@index([stationId, status])
+}
+
+model OrderItemModifier {
+  id          String @id
+  orderItemId String
+  modifierId  String
+  nameSnap    String
+  priceDelta  BigInt
+  qty         Int    @default(1)
+
+  item     OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  modifier Modifier  @relation(fields: [modifierId], references: [id])
+
+  @@index([orderItemId])
+}
+
+// تقسيم الفاتورة: للطلب عدة فواتير، ولكل فاتورة حصة من الأصناف
+model Bill {
+  id            String     @id
+  orderId       String
+  status        BillStatus @default(OPEN)
+  subtotal      BigInt     @default(0)
+  discount      BigInt     @default(0)
+  service       BigInt     @default(0)
+  tax           BigInt     @default(0)
+  rounding      BigInt     @default(0)
+  total         BigInt     @default(0)
+  createdAt     BigInt
+  closedAt      BigInt?
+
+  order    Order      @relation(fields: [orderId], references: [id])
+  lines    BillLine[]
+  payments Payment[]
+
+  @@index([orderId])
+}
+
+model BillLine {
+  billId      String
+  orderItemId String
+  qtyMilli    Int // يسمح بتقسيم صنف مشترك
+  amount      BigInt
+
+  bill Bill      @relation(fields: [billId], references: [id], onDelete: Cascade)
+  item OrderItem @relation(fields: [orderItemId], references: [id])
+
+  @@id([billId, orderItemId])
+  @@index([orderItemId])
+}
+
+// سجل إضافة فقط: التصحيح بحركة REFUND لا بالتعديل
+model Payment {
+  id           String        @id
+  billId       String
+  shiftId      String
+  userId       String
+  kind         PaymentKind   @default(SALE)
+  method       PaymentMethod
+  amount       BigInt // بالعملة المحلية، موجب دائماً
+  tenderedCode String        @default("SYP")
+  tendered     BigInt // المبلغ المستلم بعملة الدفع
+  rateMicros   BigInt        @default(1000000)
+  changeGiven  BigInt        @default(0) // الباقي بالعملة المحلية
+  refundOfId   String?
+  createdAt    BigInt
+
+  bill     Bill      @relation(fields: [billId], references: [id])
+  shift    Shift     @relation(fields: [shiftId], references: [id])
+  user     User      @relation(fields: [userId], references: [id])
+  refundOf Payment?  @relation("refunds", fields: [refundOfId], references: [id])
+  refunds  Payment[] @relation("refunds")
+
+  @@index([billId])
+  @@index([shiftId])
+}
+
+// ───────────── الورديات ─────────────
+
+model Shift {
+  id           String  @id
+  branchId     String
+  deviceId     String
+  openedById   String
+  closedById   String?
+  openingFloat BigInt
+  countedCash  BigInt?
+  expectedCash BigInt?
+  openedAt     BigInt
+  closedAt     BigInt?
+
+  branch    Branch         @relation(fields: [branchId], references: [id])
+  device    Device         @relation(fields: [deviceId], references: [id])
+  openedBy  User           @relation("shiftOpenedBy", fields: [openedById], references: [id])
+  closedBy  User?          @relation("shiftClosedBy", fields: [closedById], references: [id])
+  orders    Order[]
+  payments  Payment[]
+  movements CashMovement[]
+  zReport     ZReport?
+  foreignCash ShiftForeignCash[]
+
+  @@index([branchId, openedAt])
+}
+
+// جرد العملات الأجنبية في الدرج، كل عملة على حدة. حقول Shift النقدية للعملة المحلية.
+model ShiftForeignCash {
+  shiftId      String
+  currencyCode String
+  openingFloat BigInt @default(0)
+  expectedCash BigInt?
+  countedCash  BigInt?
+
+  shift Shift @relation(fields: [shiftId], references: [id])
+
+  @@id([shiftId, currencyCode])
+}
+
+model CashMovement {
+  id        String           @id
+  shiftId   String
+  userId    String
+  type      CashMovementType
+  amount    BigInt
+  reason    String
+  createdAt BigInt
+
+  shift Shift @relation(fields: [shiftId], references: [id])
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@index([shiftId])
+}
+
+model ZReport {
+  id           String @id
+  shiftId      String @unique
+  branchId     String
+  sequence     Int // تسلسل بلا فجوات لكل فرع
+  snapshotJson String // لقطة ثابتة لكل المجاميع
+  createdAt    BigInt
+
+  shift  Shift  @relation(fields: [shiftId], references: [id])
+  branch Branch @relation(fields: [branchId], references: [id])
+
+  @@unique([branchId, sequence])
+}
+
+// ───────────── المسودات والطباعة والمزامنة ─────────────
+
+model OrderDraft {
+  id          String      @id
+  source      OrderSource
+  rawText     String?
+  payloadJson String
+  tableLabel  String?
+  contact     String?
+  status      DraftStatus @default(PENDING)
+  orderId     String?     @unique
+  createdAt   BigInt
+
+  order Order? @relation(fields: [orderId], references: [id])
+
+  @@index([status, createdAt])
+}
+
+model PrintJob {
+  id            String    @id
+  printerId     String
+  payloadJson   String
+  status        JobStatus @default(PENDING)
+  attempts      Int       @default(0)
+  nextAttemptAt BigInt    @default(0)
+  lastError     String?
+  createdAt     BigInt
+
+  printer Printer @relation(fields: [printerId], references: [id])
+
+  @@index([status, nextAttemptAt])
+}
+
+// صندوق الصادر: يُكتب في نفس معاملة التغيير
+model SyncQueue {
+  seq           Int           @id @default(autoincrement())
+  opId          String        @unique // مفتاح عدم التكرار لدى السحابة
+  entity        String
+  entityId      String
+  operation     SyncOperation
+  payloadJson   String
+  status        JobStatus     @default(PENDING)
+  attempts      Int           @default(0)
+  nextAttemptAt BigInt        @default(0)
+  lastError     String?
+  createdAt     BigInt
+
+  @@index([status, nextAttemptAt, seq])
+}
+
+// طلبات أجهزة LAN المعالجة، لمنع تكرار الطلب عند إعادة الإرسال
+model ProcessedCommand {
+  commandId  String @id
+  deviceId   String
+  resultJson String
+  createdAt  BigInt
+}
+
+model Counter {
+  key   String @id // queue:<branch>:<date> أو zreport:<branch>
+  value Int    @default(0)
+}
+
+model AuditLog {
+  id        String  @id
+  userId    String
+  action    String
+  entity    String
+  entityId  String
+  detail    String?
+  createdAt BigInt
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
