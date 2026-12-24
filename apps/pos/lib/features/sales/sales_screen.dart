@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pos_application/pos_application.dart';
@@ -12,7 +14,9 @@ class SalesScreen extends StatefulWidget {
       {required this.onToggleTheme,
       required this.onShift,
       required this.onLogout,
+      this.onPrint,
       super.key});
+  final Future<void> Function(Receipt receipt)? onPrint;
   final SalesController controller;
   final VoidCallback onToggleTheme, onShift, onLogout;
 
@@ -57,9 +61,23 @@ class _SalesScreenState extends State<SalesScreen> {
         _lastNumber = receipt.queueNumber;
         _error = null;
       });
+      // الدفع محفوظ؛ فشل الطباعة لا يلغيه ويمكن إعادتها من الوصل.
+      final print = widget.onPrint;
+      final messenger = ScaffoldMessenger.of(context);
+      Future<void> send() async {
+        try {
+          await print?.call(receipt);
+        } catch (error) {
+          messenger.showSnackBar(
+              SnackBar(content: Text('تعذرت الطباعة: $error')));
+        }
+      }
+
+      unawaited(send());
       await showDialog<void>(
         context: context,
-        builder: (_) => ReceiptDialog(receipt),
+        builder: (_) =>
+            ReceiptDialog(receipt, onReprint: print == null ? null : send),
       );
     }
     _paying = false;

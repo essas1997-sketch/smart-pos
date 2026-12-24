@@ -49,6 +49,7 @@ jobs:
           if [ "${{ matrix.platform }}" = android ]; then
             cp -r branding/android/. android/app/src/main/res/
             sed -i 's/android:label="pos_app"/android:label="الكاشير الذكي"/' android/app/src/main/AndroidManifest.xml
+            sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
           else
             cp branding/windows/app_icon.ico windows/runner/resources/app_icon.ico
             sed -i 's/L"pos_app"/L"Smart POS"/' windows/runner/main.cpp

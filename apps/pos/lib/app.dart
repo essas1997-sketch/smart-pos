@@ -3,11 +3,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:pos_domain/pos_domain.dart';
 
+import 'features/admin/admin.dart';
 import 'features/auth/gate.dart';
 import 'features/sales/sales_controller.dart';
 
 class PosApp extends StatefulWidget {
-  const PosApp(this.controller, this.shifts, {super.key});
+  const PosApp(this.controller, this.shifts, {this.admin, super.key});
+  final Admin? admin;
   final SalesController controller;
   final ShiftRepository shifts;
 
@@ -41,6 +43,7 @@ class _PosAppState extends State<PosApp> {
         home: Gate(
           widget.controller,
           widget.shifts,
+          admin: widget.admin,
           onToggleTheme: () => setState(() => _mode =
               _mode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark),
         ),

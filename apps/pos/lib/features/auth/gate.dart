@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:pos_domain/pos_domain.dart';
 
+import '../admin/admin.dart';
+import '../admin/menu_screen.dart';
+import '../admin/printer_screen.dart';
 import '../sales/sales_controller.dart';
 import '../sales/sales_screen.dart';
 import '../shifts/shift_screens.dart';
@@ -9,7 +12,8 @@ import 'auth_screens.dart';
 /// أرقام سرية ثم دخول ثم وردية ثم بيع.
 class Gate extends StatefulWidget {
   const Gate(this.sales, this.shifts,
-      {required this.onToggleTheme, super.key});
+      {required this.onToggleTheme, this.admin, super.key});
+  final Admin? admin;
   final SalesController sales;
   final ShiftRepository shifts;
   final VoidCallback onToggleTheme;
@@ -29,8 +33,29 @@ class _GateState extends State<Gate> {
   }
 
   Future<void> _openShiftScreen() async {
-    await Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => ShiftScreen(shifts)));
+    final admin = widget.admin;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (context) => ShiftScreen(shifts, tools: [
+        if (admin != null) ...[
+          FilledButton.tonalIcon(
+            icon: const Icon(Icons.restaurant_menu),
+            label: const Text('المنيو'),
+            onPressed: () async {
+              await Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => MenuScreen(admin.menu)));
+              widget.sales.useCatalog(catalogFrom(admin.menu.load()));
+            },
+          ),
+          FilledButton.tonalIcon(
+            icon: const Icon(Icons.print),
+            label: const Text('المحل والطابعة'),
+            onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                    builder: (_) => PrinterScreen(admin))),
+          ),
+        ],
+      ]),
+    ));
     _refresh();
   }
 
@@ -45,6 +70,7 @@ class _GateState extends State<Gate> {
       widget.sales,
       onToggleTheme: widget.onToggleTheme,
       onShift: _openShiftScreen,
+      onPrint: widget.admin?.printer.printReceipt,
       onLogout: _logout,
     );
   }

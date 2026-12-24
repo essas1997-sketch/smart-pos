@@ -22,6 +22,10 @@ jobs:
       - name: Domain tests
         working-directory: packages/domain
         run: dart pub get && dart analyze && dart test
+      - name: Printing tests
+        if: ${{ !cancelled() }}
+        working-directory: packages/printing
+        run: dart pub get && dart analyze && dart test
       - name: Data tests
         if: ${{ !cancelled() }}
         working-directory: packages/data

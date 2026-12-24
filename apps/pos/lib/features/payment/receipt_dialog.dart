@@ -6,8 +6,9 @@ import '../sales/sales_controller.dart';
 
 /// معاينة الوصل. الطباعة تضاف عند توفر الطابعة.
 class ReceiptDialog extends StatelessWidget {
-  const ReceiptDialog(this.receipt, {super.key});
+  const ReceiptDialog(this.receipt, {this.onReprint, super.key});
   final Receipt receipt;
+  final VoidCallback? onReprint;
 
   Widget _row(String label, String value) => Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -56,6 +57,9 @@ class ReceiptDialog extends StatelessWidget {
         ),
       ),
       actions: [
+        if (onReprint != null)
+          TextButton(
+              onPressed: onReprint, child: const Text('إعادة الطباعة')),
         FilledButton(
           autofocus: true,
           onPressed: () => Navigator.of(context).pop(),

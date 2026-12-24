@@ -8,6 +8,8 @@ import 'package:pos_data/pos_data.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'app.dart';
+import 'features/admin/admin.dart';
+import 'features/printing/printer_service.dart';
 import 'features/sales/sales_controller.dart';
 
 Future<void> main() async {
@@ -31,7 +33,13 @@ Future<void> main() async {
                   m.id, m.name, m.price, m.group.id, m.group.maxSelect),
           ]),
       ]);
-    runApp(PosApp(SalesController(catalog, repository), shifts));
+    final menu = SqliteMenuRepository(db)..initMenu(menuFrom(catalog));
+    final admin = Admin(menu, menu, PrinterService(menu));
+    runApp(PosApp(
+      SalesController(catalogFrom(menu.load()), repository),
+      shifts,
+      admin: admin,
+    ));
   } catch (error) {
     runApp(MaterialApp(
       home: Scaffold(

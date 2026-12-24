@@ -29,9 +29,16 @@ class Receipt {
 class SalesController extends ChangeNotifier {
   SalesController(this.catalog, this.repository);
 
-  final Catalog catalog;
+  Catalog catalog;
   final OrderRepository repository;
   final List<CartLine> lines = [];
+
+  /// بعد تعديل المنيو تفرغ الفاتورة كي لا تبقى أسعار قديمة.
+  void useCatalog(Catalog next) {
+    catalog = next;
+    lines.clear();
+    notifyListeners();
+  }
 
   Money get total => lines.fold(Money.zero, (sum, l) => sum + l.total);
 

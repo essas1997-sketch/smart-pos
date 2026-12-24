@@ -106,8 +106,11 @@ class ZReportView extends StatelessWidget {
 }
 
 class ShiftScreen extends StatefulWidget {
-  const ShiftScreen(this.shifts, {super.key});
+  const ShiftScreen(this.shifts, {this.tools = const [], super.key});
   final ShiftRepository shifts;
+
+  /// أزرار يراها المدير فقط.
+  final List<Widget> tools;
 
   @override
   State<ShiftScreen> createState() => _ShiftScreenState();
@@ -192,6 +195,10 @@ class _ShiftScreenState extends State<ShiftScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (_manager && widget.tools.isNotEmpty) ...[
+            Wrap(spacing: 8, runSpacing: 8, children: widget.tools),
+            const Divider(height: 32),
+          ],
           if (shift != null) ...[
             Text('مفتوحة منذ ${_time(shift.openedAt)}'),
             const SizedBox(height: 12),

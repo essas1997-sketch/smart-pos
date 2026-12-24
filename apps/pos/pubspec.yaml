@@ -9,6 +9,8 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   path_provider: ^2.1.0
+  pdf: ^3.11.0
+  printing: ^5.13.0
   sqlite3: ^3.0.0
   pos_domain:
     path: ../../packages/domain
@@ -16,6 +18,8 @@ dependencies:
     path: ../../packages/application
   pos_data:
     path: ../../packages/data
+  pos_printing:
+    path: ../../packages/printing
 dev_dependencies:
   flutter_test:
     sdk: flutter
