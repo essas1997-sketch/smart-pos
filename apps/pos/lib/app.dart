@@ -20,15 +20,35 @@ class PosApp extends StatefulWidget {
 class _PosAppState extends State<PosApp> {
   ThemeMode _mode = ThemeMode.light;
 
-  ThemeData _theme(Brightness brightness) => ThemeData(
-        // ألوان اللوغو: بنفسجي غامق إلى بنفسجي فاتح.
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF6D28D9),
-          brightness: brightness,
-          primary:
-              brightness == Brightness.light ? const Color(0xFF5B21B6) : null,
-        ),
-      );
+  ThemeData _theme(Brightness brightness) {
+    // ألوان اللوغو: بنفسجي غامق إلى بنفسجي فاتح.
+    final colors = ColorScheme.fromSeed(
+      seedColor: const Color(0xFF6D28D9),
+      brightness: brightness,
+      primary: brightness == Brightness.light ? const Color(0xFF5B21B6) : null,
+    );
+    final rounded =
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+    // أزرار كبيرة تناسب اللمس.
+    final button = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size(64, 48)),
+      shape: WidgetStatePropertyAll(rounded),
+    );
+    return ThemeData(
+      colorScheme: colors,
+      fontFamily: 'Cairo',
+      scaffoldBackgroundColor: colors.surfaceContainerLow,
+      appBarTheme: AppBarTheme(backgroundColor: colors.surface),
+      cardTheme: CardThemeData(color: colors.surface, shape: rounded),
+      filledButtonTheme: FilledButtonThemeData(style: button),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: button),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: colors.surface,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => MaterialApp(

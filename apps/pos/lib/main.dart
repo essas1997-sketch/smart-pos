@@ -16,6 +16,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     final dir = await getApplicationSupportDirectory();
+    BackupService.applyPendingRestore(dir);
     final db = AppDatabase.open(
       sqlite3.open('${dir.path}${Platform.pathSeparator}smart_pos.db'),
       schemaSql: await rootBundle.loadString('assets/db/schema.sql'),
@@ -34,7 +35,15 @@ Future<void> main() async {
           ]),
       ]);
     final menu = SqliteMenuRepository(db)..initMenu(menuFrom(catalog));
-    final admin = Admin(menu, menu, PrinterService(menu));
+    final backups = BackupService(db, dir);
+    try {
+      backups.backup();
+    } catch (error) {
+      // لا يمنع البيع؛ المدير يرى الخطأ عند النسخ اليدوي.
+      debugPrint('backup failed: $error');
+    }
+    final admin =
+        Admin(menu, menu, PrinterService(menu), backups: backups);
     runApp(PosApp(
       SalesController(catalogFrom(menu.load()), repository),
       shifts,

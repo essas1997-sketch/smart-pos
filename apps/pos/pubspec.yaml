@@ -1,6 +1,6 @@
 name: pos_app
 publish_to: none
-version: 0.1.0+1
+version: 0.2.0+2
 environment:
   sdk: ^3.10.0
 dependencies:
@@ -29,3 +29,11 @@ flutter:
   assets:
     - assets/db/
     - assets/branding/
+  fonts:
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo-Regular.ttf
+        - asset: assets/fonts/Cairo-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Cairo-Bold.ttf
+          weight: 700

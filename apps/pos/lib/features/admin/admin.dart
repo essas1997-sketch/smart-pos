@@ -1,11 +1,13 @@
 import 'package:pos_application/pos_application.dart';
+import 'package:pos_data/pos_data.dart';
 import 'package:pos_domain/pos_domain.dart';
 
 import '../printing/printer_service.dart';
 
 /// ما يحتاجه المدير: المنيو والإعدادات والطابعة.
 class Admin {
-  Admin(this.menu, this.settings, this.printer);
+  Admin(this.menu, this.settings, this.printer, {this.backups});
+  final BackupService? backups;
   final MenuRepository menu;
   final SettingsRepository settings;
   final PrinterService printer;

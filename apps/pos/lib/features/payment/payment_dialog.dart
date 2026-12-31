@@ -18,6 +18,9 @@ class _PaymentDialogState extends State<PaymentDialog> {
       TextEditingController(text: '${(_total.minor + 99) ~/ 100}');
   final _reference = TextEditingController();
   PayMethod _method = PayMethod.cash;
+
+  /// أول ضغطة على لوحة الأرقام تستبدل المبلغ المقترح.
+  bool _fresh = true;
   String? _error;
 
   @override
@@ -41,6 +44,45 @@ class _PaymentDialogState extends State<PaymentDialog> {
     int up(int step) => (exact + step - 1) ~/ step * step;
     return {exact, up(500), up(1000), up(1000) + 1000}.toList();
   }
+
+  void _press(String key) => setState(() {
+        final old = _received.text;
+        if (key == '⌫') {
+          _received.text = old.isEmpty ? '' : old.substring(0, old.length - 1);
+        } else if (key == 'C') {
+          _received.text = '';
+        } else {
+          final next = (_fresh ? '' : old) + key;
+          if (next.length <= 12) _received.text = next;
+        }
+        _fresh = false;
+      });
+
+  Widget _keypad() => Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(children: [
+          for (final row in const [
+            ['1', '2', '3'],
+            ['4', '5', '6'],
+            ['7', '8', '9'],
+            ['C', '0', '⌫'],
+            ['00', '000'],
+          ])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(children: [
+                for (final key in row)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: OutlinedButton(
+                          onPressed: () => _press(key), child: Text(key)),
+                    ),
+                  ),
+              ]),
+            ),
+        ]),
+      );
 
   void _confirm() {
     if (!_valid) return;
@@ -87,7 +129,7 @@ class _PaymentDialogState extends State<PaymentDialog> {
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
                     labelText: 'المبلغ المستلم', border: OutlineInputBorder()),
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => setState(() => _fresh = false),
                 onSubmitted: (_) => _confirm(),
               ),
               const SizedBox(height: 8),
@@ -95,8 +137,10 @@ class _PaymentDialogState extends State<PaymentDialog> {
                 for (final amount in _quick)
                   ActionChip(
                     label: Text(formatMoney(Money.pounds(amount))),
-                    onPressed: () =>
-                        setState(() => _received.text = '$amount'),
+                    onPressed: () => setState(() {
+                      _received.text = '$amount';
+                      _fresh = true;
+                    }),
                   ),
               ]),
               const SizedBox(height: 12),
@@ -106,6 +150,8 @@ class _PaymentDialogState extends State<PaymentDialog> {
                     : 'الباقي: ${formatMoney(cash - _total)} ل.س',
                 style: text.titleLarge,
               ),
+              const SizedBox(height: 8),
+              _keypad(),
             ] else ...[
               const Text('تأكد من وصول المبلغ في تطبيق شام كاش قبل التأكيد.'),
               const SizedBox(height: 8),

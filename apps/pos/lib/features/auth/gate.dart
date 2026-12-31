@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:pos_domain/pos_domain.dart';
 
 import '../admin/admin.dart';
+import '../admin/backup_screen.dart';
 import '../admin/menu_screen.dart';
 import '../admin/printer_screen.dart';
 import '../sales/sales_controller.dart';
@@ -53,10 +54,40 @@ class _GateState extends State<Gate> {
                 MaterialPageRoute<void>(
                     builder: (_) => PrinterScreen(admin))),
           ),
+          if (admin.backups case final backups?)
+            FilledButton.tonalIcon(
+              icon: const Icon(Icons.save),
+              label: const Text('النسخ الاحتياطي'),
+              onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                      builder: (_) => BackupScreen(backups))),
+            ),
         ],
       ]),
     ));
+    // أغلقت الوردية: نسخة احتياطية.
+    if (shifts.currentShift() == null) {
+      try {
+        admin?.backups?.backup();
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('تعذر النسخ الاحتياطي: $error')));
+        }
+      }
+    }
     _refresh();
+  }
+
+  String _status() {
+    final opened = shifts.currentShift()!.openedAt;
+    final printer = widget.admin?.settings.loadSettings().mode;
+    return [
+      shifts.role == UserRole.manager ? 'المدير' : 'الكاشير',
+      'الوردية من ${opened.hour}:${opened.minute.toString().padLeft(2, '0')}',
+      if (printer != null)
+        printer == PrinterMode.none ? 'بدون طابعة' : 'الطابعة مضبوطة',
+    ].join(' · ');
   }
 
   @override
@@ -68,6 +99,7 @@ class _GateState extends State<Gate> {
     }
     return SalesScreen(
       widget.sales,
+      status: _status(),
       onToggleTheme: widget.onToggleTheme,
       onShift: _openShiftScreen,
       onPrint: widget.admin?.printer.printReceipt,

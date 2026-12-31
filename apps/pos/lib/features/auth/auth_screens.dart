@@ -2,30 +2,47 @@ import 'package:flutter/material.dart';
 import 'package:pos_application/pos_application.dart';
 import 'package:pos_domain/pos_domain.dart';
 
-/// صفحة بسيطة في الوسط مع اللوغو.
+/// بطاقة في وسط خلفية بلون العلامة.
 class CenteredPage extends StatelessWidget {
   const CenteredPage({required this.children, super.key});
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 360),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ColoredBox(
-                      color: Colors.white,
-                      child: Image.asset('assets/branding/logo.png',
-                          height: 140),
+        body: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF4C1D95), Color(0xFF7C3AED)],
+            ),
+          ),
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Image.asset('assets/branding/logo.png',
+                                height: 140),
+                          ),
+                          const SizedBox(height: 24),
+                          ...children,
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 24),
-                    ...children,
-                  ],
+                  ),
                 ),
               ),
             ),

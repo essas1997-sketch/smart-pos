@@ -6,6 +6,7 @@ import 'package:pos_application/pos_application.dart';
 
 import '../payment/payment_dialog.dart';
 import '../payment/receipt_dialog.dart';
+import 'category_style.dart';
 import 'format.dart';
 import 'sales_controller.dart';
 
@@ -15,7 +16,11 @@ class SalesScreen extends StatefulWidget {
       required this.onShift,
       required this.onLogout,
       this.onPrint,
+      this.status,
       super.key});
+
+  /// سطر حالة أعلى الشاشة: المستخدم والوردية والطابعة.
+  final String? status;
   final Future<void> Function(Receipt receipt)? onPrint;
   final SalesController controller;
   final VoidCallback onToggleTheme, onShift, onLogout;
@@ -84,10 +89,29 @@ class _SalesScreenState extends State<SalesScreen> {
     if (mounted) _focus.requestFocus();
   }
 
+  void _clearInput() {
+    _input.clear();
+    setState(() => _error = null);
+    _focus.requestFocus();
+  }
+
+  List<(IconData, String, VoidCallback)> get _actions => [
+        (Icons.brightness_6, 'الوضع الليلي', widget.onToggleTheme),
+        (Icons.point_of_sale, 'الوردية', widget.onShift),
+        (Icons.logout, 'تسجيل خروج', widget.onLogout),
+      ];
+
   @override
   Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final colors = Theme.of(context).colorScheme;
+    final status = widget.status;
     return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.f12): _pay},
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.f12): _pay,
+        const SingleActivator(LogicalKeyboardKey.f2): _focus.requestFocus,
+        const SingleActivator(LogicalKeyboardKey.escape): _clearInput,
+      },
       child: Scaffold(
         appBar: AppBar(
           title: Row(children: [
@@ -96,35 +120,37 @@ class _SalesScreenState extends State<SalesScreen> {
               child: Image.asset('assets/branding/icon.png', height: 36),
             ),
             const SizedBox(width: 8),
-            const Flexible(child: Text('الكاشير الذكي')),
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('الكاشير الذكي',
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  if (status != null && wide)
+                    Text(status,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
           ]),
           actions: [
             if (_lastNumber != null)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Chip(label: Text('آخر دور: $_lastNumber')),
               ),
-            IconButton(
-              tooltip: 'الوضع الليلي',
-              icon: const Icon(Icons.brightness_6),
-              onPressed: widget.onToggleTheme,
-            ),
-            IconButton(
-              tooltip: 'الوردية',
-              icon: const Icon(Icons.point_of_sale),
-              onPressed: widget.onShift,
-            ),
-            IconButton(
-              tooltip: 'تسجيل خروج',
-              icon: const Icon(Icons.logout),
-              onPressed: widget.onLogout,
-            ),
+            if (!wide)
+              for (final (icon, label, onTap) in _actions)
+                IconButton(
+                    tooltip: label, icon: Icon(icon), onPressed: onTap),
           ],
         ),
         body: SafeArea(
           child: LayoutBuilder(builder: (context, box) {
-            final wide = box.maxWidth >= 700;
-            final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+                        final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
             final entry = Padding(
               padding: const EdgeInsets.all(8),
               child: TextField(
@@ -136,9 +162,7 @@ class _SalesScreenState extends State<SalesScreen> {
                 onChanged: (_) => setState(() => _error = null),
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
-                  filled: true,
-                  border: const OutlineInputBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(14))),
+                  helperText: wide ? 'F2 البحث · F12 الدفع · Esc مسح' : null,
                   hintText: 'مثال: 2 ش ع دبل + 1 ك',
                   errorText: _error,
                   errorMaxLines: 4,
@@ -163,6 +187,8 @@ class _SalesScreenState extends State<SalesScreen> {
             );
             if (wide) {
               return Row(children: [
+                _SideBar(_actions),
+                VerticalDivider(width: 1, color: colors.outlineVariant),
                 Expanded(
                   flex: 3,
                   child: Column(children: [entry, Expanded(child: menu)]),
@@ -183,6 +209,36 @@ class _SalesScreenState extends State<SalesScreen> {
   }
 }
 
+/// قائمة جانبية ثابتة للشاشات العريضة.
+class _SideBar extends StatelessWidget {
+  const _SideBar(this.actions);
+  final List<(IconData, String, VoidCallback)> actions;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 92,
+        color: Theme.of(context).colorScheme.surface,
+        child: SingleChildScrollView(
+          child: Column(children: [
+            for (final (icon, label, onTap) in actions)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Column(children: [
+                  IconButton.filledTonal(
+                      iconSize: 28,
+                      tooltip: label,
+                      icon: Icon(icon),
+                      onPressed: onTap),
+                  Text(label,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall),
+                ]),
+              ),
+          ]),
+        ),
+      );
+}
+
 class _Categories extends StatelessWidget {
   const _Categories(
       {required this.names, required this.selected, required this.onSelected});
@@ -192,7 +248,7 @@ class _Categories extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 48,
+        height: 56,
         width: double.infinity,
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -202,6 +258,9 @@ class _Categories extends StatelessWidget {
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: 8),
                 child: ChoiceChip(
+                  avatar: Icon(name == null ? Icons.apps : categoryIcon(name)),
+                  showCheckmark: false,
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 6),
                   label: Text(name ?? 'الكل'),
                   selected: selected == name,
                   onSelected: (_) => onSelected(name),
@@ -232,68 +291,81 @@ class _Menu extends StatelessWidget {
           ];
     final categories =
         {for (final p in sales.catalog.products) p.category}.toList();
-    final colors = Theme.of(context).colorScheme;
-    // ألوان صريحة للفئتين الثانية والثالثة كي تتميز عن البنفسجي.
-    final sides = ColorScheme.fromSeed(
-        seedColor: const Color(0xFFD97706),
-        brightness: Theme.of(context).brightness);
-    final drinks = ColorScheme.fromSeed(
-        seedColor: const Color(0xFF0F766E),
-        brightness: Theme.of(context).brightness);
-    final bands = [
-      (colors.primaryContainer, colors.onPrimaryContainer),
-      (sides.primaryContainer, sides.onPrimaryContainer),
-      (drinks.primaryContainer, drinks.onPrimaryContainer),
-    ];
+    final brightness = Theme.of(context).brightness;
     final text = Theme.of(context).textTheme;
     return GridView.extent(
-      maxCrossAxisExtent: large ? 180 : 240,
+      maxCrossAxisExtent: large ? 180 : 220,
       childAspectRatio: 1.0,
       padding: const EdgeInsets.all(8),
       children: [
         for (final Product p in products)
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => sales.add(p),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: ColoredBox(
-                      color: bands[categories.indexOf(p.category) % 3].$1,
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Text(
-                            p.name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: text.titleMedium?.copyWith(
-                                color:
-                                    bands[categories.indexOf(p.category) % 3]
-                                        .$2),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(6),
-                    child: Text(
-                      '${formatMoney(p.price)} ل.س',
-                      textAlign: TextAlign.center,
-                      style: text.titleSmall?.copyWith(color: colors.primary),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          _ProductCard(
+            p,
+            colors: categoryColors(categories.indexOf(p.category), brightness),
+            priceStyle: text.titleSmall?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.bold),
+            onTap: () => sales.add(p),
           ),
       ],
     );
   }
+}
+
+class _ProductCard extends StatelessWidget {
+  const _ProductCard(this.product,
+      {required this.colors, required this.priceStyle, required this.onTap});
+  final Product product;
+  final ColorScheme colors;
+  final TextStyle? priceStyle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ColoredBox(
+                  color: colors.primaryContainer,
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    // يصغر المحتوى في البطاقات الصغيرة بدل أن يفيض.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(categoryIcon(product.category),
+                              size: 32, color: colors.onPrimaryContainer),
+                          Text(
+                            product.name,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(
+                                    color: colors.onPrimaryContainer,
+                                    fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(6),
+                child: Text('${formatMoney(product.price)} ل.س',
+                    textAlign: TextAlign.center, style: priceStyle),
+              ),
+            ],
+          ),
+        ),
+      );
 }
 
 class _Cart extends StatelessWidget {
@@ -322,6 +394,47 @@ class _Cart extends StatelessWidget {
     );
   }
 
+  Widget _line(BuildContext context, CartLine line) {
+    final text = Theme.of(context).textTheme;
+    return Card(
+      child: InkWell(
+        onTap: () => _edit(context, line),
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('${line.quantity} × ${line.product.name}',
+                  style: text.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.bold)),
+              Text([
+                ...line.modifiers.map((m) => m.name),
+                formatMoney(line.total),
+              ].join(' · ')),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                if (line.product.modifiers.isNotEmpty)
+                  IconButton(
+                    tooltip: 'الإضافات',
+                    icon: const Icon(Icons.tune),
+                    onPressed: () => _edit(context, line),
+                  ),
+                IconButton.filledTonal(
+                  icon: const Icon(Icons.remove),
+                  onPressed: () => sales.changeQuantity(line, -1),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  icon: const Icon(Icons.add),
+                  onPressed: () => sales.changeQuantity(line, 1),
+                ),
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(children: [
@@ -336,34 +449,12 @@ class _Cart extends StatelessWidget {
                   ]),
                 ),
               )
-            : ListView(children: [
-          for (final line in sales.lines)
-            ListTile(
-              dense: true,
-              title: Text('${line.quantity} × ${line.product.name}'),
-              subtitle: Text([
-                ...line.modifiers.map((m) => m.name),
-                formatMoney(line.total),
-              ].join(' · ')),
-              onTap: () => _edit(context, line),
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (line.product.modifiers.isNotEmpty)
-                  IconButton(
-                    tooltip: 'الإضافات',
-                    icon: const Icon(Icons.tune),
-                    onPressed: () => _edit(context, line),
-                  ),
-                IconButton(
-                  icon: const Icon(Icons.remove),
-                  onPressed: () => sales.changeQuantity(line, -1),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.add),
-                  onPressed: () => sales.changeQuantity(line, 1),
-                ),
-              ]),
-            ),
-        ]),
+            : ListView(
+                padding: const EdgeInsets.all(8),
+                children: [
+                  for (final line in sales.lines) _line(context, line),
+                ],
+              ),
       ),
       Padding(
         padding: const EdgeInsets.all(8),

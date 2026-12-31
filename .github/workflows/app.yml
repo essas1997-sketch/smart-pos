@@ -60,6 +60,29 @@ jobs:
       - name: Build
         working-directory: apps/pos
         run: ${{ matrix.build }}
+      - name: Windows installer
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          # مكتبات Visual C++ كي يعمل البرنامج على جهاز نظيف.
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item "$env:WINDIR\System32\$dll" apps\pos\build\windows\x64\runner\Release\
+          }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $version = (Select-String '^version:\s*([\d.]+)' apps\pos\pubspec.yaml).Matches[0].Groups[1].Value
+          & $iscc "/DVersion=$version" installer\smart_pos.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem installer\output\*.exe | ForEach-Object {
+            "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)" |
+              Out-File "$_.sha256" -Encoding ascii
+          }
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'windows'
+        with:
+          name: smart-pos-windows-setup
+          path: installer/output/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: smart-pos-${{ matrix.platform }}
